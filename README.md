@@ -5,7 +5,7 @@
 **解析 WorkBuddy 本地会话日志，把 token 消耗、缓存命中、credit 结算与响应速度还原成一张看得懂的看板**
 
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js\&logoColor=white)
-![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
+![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-red.svg)
 ![server: zero dependency](https://img.shields.io/badge/server-%E9%9B%B6%E4%B8%89%E6%96%B9%E4%BE%9D%E8%B5%96-orange)
 ![Vue 3](https://img.shields.io/badge/UI-Vue%203%20%2B%20ECharts-42b883?logo=vuedotjs\&logoColor=white)
 ![themes: light / dark](https://img.shields.io/badge/themes-%E6%9A%96%E7%A0%82%E4%BA%AE%E8%89%B2%20%2F%20%E6%B7%B1%E7%84%99%E6%9A%97%E8%89%B2-6d28d9)
@@ -613,7 +613,7 @@ docs/screenshots/           README 截图（合成数据，不含真实用量）
 
 ## 来源与二次开发
 
-本项目基于 [selennac/workbuddy-token-dashboard](https://github.com/selennac/workbuddy-token-dashboard)（MIT，Copyright (c) 2026 阿比白熊）做二次开发，原 `LICENSE` 完整保留，本仓库同样以 MIT 开放。
+本项目基于 [selennac/workbuddy-token-dashboard](https://github.com/selennac/workbuddy-token-dashboard)（MIT，Copyright (c) 2026 阿比白熊）做二次开发，原 `LICENSE` 完整保留，本仓库新增部分以 MITNC-1.0（MIT + NO CLAUDE License）开放；上游部分仍为 MIT，详见仓库根目录的 `LICENSE-UPSTREAM`。
 
 在基底之上完成的工作包括：暖砂亮色 / 深焙暗色双主题与全宽工作台布局、耗时与轮次口径的一系列修正、10 万请求级性能加固、冷启动按近 7 天加载 + 切档按需补齐与脱敏索引、会话轮次与最近活跃视图、两处明细的时间正 / 逆序切换、子代理会话（`subagents/`）的递归发现与消耗归账，以及相应的单元 / 端到端回归。上游仓库在 Git 中保留为 `upstream` remote，便于日后同步；本仓库作为独立版本维护，不是上游的补丁分支。
 
@@ -624,4 +624,4 @@ Issue / PR 都欢迎，仓库地址：https://github.com/ShirasawaYui/workbuddy-
 
 ## License
 
-[MIT](LICENSE) —— 含上游原作者的版权声明与许可声明。
+[MITNC-1.0](LICENSE) —— MIT + NO CLAUDE License，仅排除 Anthropic, PBC 及其 Claude 系产品与管线；上游原作者的版权与 MIT 许可声明完整保留在 [LICENSE-UPSTREAM](LICENSE-UPSTREAM)。
