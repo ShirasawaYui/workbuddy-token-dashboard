@@ -258,6 +258,31 @@ const MODEL_METRICS = [
   { key: 'requests', label: '按请求数' },
 ];
 
+const modelRows = computed(() => {
+  const list = data.value?.byModel || [];
+  const key = modelMetric.value;
+  const total = list.reduce((a, m) => a + (Number(m[key]) || 0), 0);
+  return list.map((m, i) => {
+    const v = Number(m[key]) || 0;
+    const ratio = total > 0 ? v / total : 0;
+    return {
+      model: m.model,
+      color: colorOf(i),
+      pct: total > 0 ? (v > 0 && ratio < 0.001 ? '<0.1%' : fmtPct(ratio, 1)) : '—',
+      valText:
+        key === 'credit'
+          ? `${fmtCredit(m.credit)} cr`
+          : key === 'total'
+            ? `${fmtCompact(m.total)} tok`
+            : `${fmtNum(m.requests)} 次`,
+    };
+  });
+});
+const modelTotal = computed(() => {
+  const key = modelMetric.value;
+  return (data.value?.byModel || []).reduce((a, m) => a + (Number(m[key]) || 0), 0);
+});
+
 useChart(modelEl, () => {
   const list = data.value?.byModel || [];
   const key = modelMetric.value;
@@ -266,23 +291,24 @@ useChart(modelEl, () => {
       ...baseTooltip,
       formatter: (p) => modelTooltipHtml(p, modelMetric.value),
     },
-    legend: {
-      orient: 'vertical',
-      left: '56%',
-      top: 'center',
-      itemWidth: 9,
-      itemHeight: 9,
-      itemGap: 8,
-      textStyle: { color: theme.sub, fontSize: 11 },
-      formatter: (n) => (n.length > 28 ? n.slice(0, 27) + '…' : n),
-    },
+    /* 图例改由右侧 HTML 列表承担（.model-legend）：
+       原来用 ECharts 内置 legend（left 56%）配 center 34%、radius 72%，
+       在同行左侧「项目用量排行」项目多、把整行撑高时，饼图半径按 min(宽,高)
+       随容器高度放大 —— 圆心 34% 直接冲出面板左边界、外圈盖住 56% 处的图例，
+       图例 11px 小字压在扇区上根本看不清。
+       现在饼图画在定尺寸的 .model-chart 里（圆心 50%、半径按容器短边取百分比），
+       永远居中不溢出；图例用 DOM 文字（12.5px，可换行滚动），字号不随容器缩放。 */
     series: [
       {
         type: 'pie',
-        radius: ['48%', '72%'],
-        center: ['34%', '50%'],
+        radius: ['58%', '82%'],
+        center: ['50%', '50%'],
         avoidLabelOverlap: true,
+        /** 全 0 口径不画等分假扇区，交给外层空态提示 */
+        stillShowZeroSum: false,
         label: { show: false },
+        labelLine: { show: false },
+        emphasis: { scale: true, scaleSize: 3 },
         itemStyle: {
           borderColor: '#fbf9f5',
           borderWidth: 3,
@@ -423,7 +449,7 @@ useChart(toolEl, () => {
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">项目用量排行</div>
-            <div class="panel-sub">按结算用量</div>
+            <div class="panel-sub">按结算用量 · 共 {{ data.byProject.length }} 个项目</div>
           </div>
           <div class="rank">
             <div v-for="(p, i) in data.byProject" :key="p.projectId" class="rank-row">
@@ -467,7 +493,18 @@ useChart(toolEl, () => {
               </button>
             </div>
           </div>
-          <div ref="modelEl" class="chart" />
+          <div v-if="modelRows.length && modelTotal > 0" class="model-wrap">
+            <div ref="modelEl" class="model-chart" />
+            <ul class="model-legend" aria-label="模型占比图例">
+              <li v-for="m in modelRows" :key="m.model" class="ml-item" :title="m.model">
+                <i class="ml-dot" :style="{ background: m.color }" />
+                <span class="ml-name mono">{{ m.model }}</span>
+                <span class="ml-pct num">{{ m.pct }}</span>
+                <span class="ml-val num">{{ m.valText }}</span>
+              </li>
+            </ul>
+          </div>
+          <div v-else class="empty model-empty">所选范围内暂无该口径的模型数据</div>
         </div>
       </div>
 
@@ -691,6 +728,10 @@ useChart(toolEl, () => {
 
 .rank {
   padding: 8px 14px 14px;
+  /* 项目多时列表内部滚动，别把整行无限撑高：
+     同一格的模型分布面板会被 grid 拉伸到等高，之前饼图就是被这行高度放大跑偏的 */
+  max-height: 392px;
+  overflow-y: auto;
 }
 
 .rank-row {
@@ -758,6 +799,99 @@ useChart(toolEl, () => {
   height: 6px;
   border-radius: 50%;
   flex: none;
+}
+
+/* ---------- 模型用量分布：定尺寸环形图 + DOM 图例 ----------
+ * 饼图画在固定尺寸的 .model-chart 里，半径只跟这块小容器有关，
+ * 不会随同行面板高度放大；图例是真实 DOM 文本，字号固定、可滚动、不压扇区。 */
+.model-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 18px 16px;
+}
+
+.model-chart {
+  flex: none;
+  width: clamp(180px, 40%, 244px);
+  height: 226px;
+}
+
+.model-legend {
+  flex: 1;
+  min-width: 0;
+  max-width: 430px;
+  max-height: 226px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 2px 0 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ml-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.35;
+  transition: background 0.15s;
+}
+.ml-item:hover {
+  background: var(--bg-subtle);
+}
+.ml-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.ml-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.ml-pct {
+  flex: none;
+  font-weight: 700;
+  color: var(--text);
+}
+.ml-val {
+  flex: none;
+  min-width: 72px;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.model-empty {
+  padding: 56px 18px;
+}
+
+@media (max-width: 560px) {
+  .model-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .model-chart {
+    width: 100%;
+    max-width: 220px;
+    height: 210px;
+    margin: 0 auto;
+  }
+  .model-legend {
+    max-height: none;
+  }
 }
 
 /* ---------- 时间去向 / 慢工具 ---------- */
