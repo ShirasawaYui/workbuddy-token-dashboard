@@ -248,6 +248,9 @@ const steps = computed(() => orderedByTime(rawSteps.value, detailOrder.value));
 const maxStepTotal = computed(() => Math.max(1, ...rawSteps.value.map((r) => r.total)));
 
 const listEl = ref(null);
+/** 「逐次请求明细」整个面板：点「在完整明细中定位」时，除滚表格内部，
+ *  还要把抽屉主体带到这张表（它现在紧贴在轮次面板下方，可能被展开的明细顶出视口）。 */
+const stepsPanelEl = ref(null);
 const viewH = ref(380);
 const scrollTop = ref(0);
 
@@ -301,6 +304,8 @@ function locateTurn(turnKey) {
   const idx = displayIndexOf(rawIdx, rawSteps.value.length, detailOrder.value);
   scrollTop.value = Math.max(0, (idx - 2) * ROW_H);
   if (listEl.value) listEl.value.scrollTop = scrollTop.value;
+  // 只改表格内部滚动的话，目标行可能还在视口外：把抽屉主体滚到明细面板
+  if (stepsPanelEl.value) stepsPanelEl.value.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /** 顶部排序 Tag：切方向后若已有定位高亮，按新顺序重新定位；否则回到第一条 */
@@ -334,10 +339,6 @@ function toggleDetailOrder() {
       <div v-else-if="!data" class="empty">加载中…</div>
 
       <div v-else class="body scroll">
-        <!-- 本轮摘要 + 会话内轮次列表。它只消费本抽屉的 data，
-             复用下面的 silentReload()，不新增第二套定时器。 -->
-        <TurnPanel :data="data" :stale="stale" @locate="locateTurn" />
-
         <div class="kpis">
           <KpiCard label="请求" :value="fmtNum(s.requests)" :sub="`工具调用 ${data.steps.filter((x) => x.toolName).length} 次`" accent="#1c1917" />
           <KpiCard label="输入" :value="fmtCompact(s.prompt)" :sub="`平均 ${fmtCompact(s.avgPrompt)}`" accent="#c86d1f" />
@@ -399,7 +400,11 @@ function toggleDetailOrder() {
           <div ref="growthEl" style="height: 260px; width: 100%" />
         </div>
 
-        <div class="panel">
+        <!-- 本轮用量 + 会话轮次列表：紧挨在「逐次请求明细」上方。
+             它只消费本抽屉的 data，复用上面的 silentReload()，不新增第二套定时器。 -->
+        <TurnPanel :data="data" :stale="stale" @locate="locateTurn" />
+
+        <div ref="stepsPanelEl" class="panel">
           <div class="panel-head">
             <div>
               <div class="panel-title">逐次请求明细</div>
